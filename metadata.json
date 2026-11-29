@@ -1,0 +1,6 @@
+{
+  "name": "CareConnect",
+  "description": "AI-Powered Patient Monitoring and Caregiver Assistance System for connected ESP32 wearables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
