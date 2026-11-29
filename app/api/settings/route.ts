@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
-import { authorizeCaregiverRequest } from '@/lib/auth';
 import { validateSettingsPayload } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -9,9 +8,7 @@ export const dynamic = 'force-dynamic';
 const fail = (message: string, status: number) =>
   NextResponse.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
 
-export async function GET(req: NextRequest) {
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) return fail('Authentication required', 401);
+export async function GET() {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
@@ -27,8 +24,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) return fail('Authentication required', 401);
 
   let raw: unknown;
   try {

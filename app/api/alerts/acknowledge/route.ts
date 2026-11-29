@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
-import { authorizeCaregiverRequest } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateAcknowledgePayload } from '@/lib/validation';
 
@@ -10,9 +9,7 @@ export const dynamic = 'force-dynamic';
 const fail = (message: string, status: number) =>
   NextResponse.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
 
-export async function GET(req: NextRequest) {
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) return fail('Authentication required', 401);
+export async function GET() {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
@@ -31,9 +28,6 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`ack:post:${ip}`, 60, 60_000);
   if (!rl.allowed) return fail('Rate limit exceeded', 429);
-
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) return fail('Authentication required', 401);
 
   let raw: unknown;
   try {
@@ -69,7 +63,7 @@ export async function POST(req: NextRequest) {
         payload.event_id,
         eventCheck.rows[0].device_id,
         payload.status,
-        payload.caregiver_label || auth.caregiverLabel,
+        payload.caregiver_label || 'Caregiver',
         payload.note,
         responseTimeSeconds,
       ]

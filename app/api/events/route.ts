@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateDeviceRequest, getDb, isDatabaseConfigured, querySafe } from '@/lib/db';
-import { authorizeCaregiverRequest } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateEventPayload } from './validation';
 
@@ -20,33 +19,17 @@ export async function GET(req: NextRequest) {
     return fail('Rate limit exceeded', 429, { 'Retry-After': String(rl.retryAfterSeconds) });
   }
 
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) {
-    return fail('Authentication required', 401);
-  }
-
   if (!isDatabaseConfigured()) {
     return fail('Database not configured', 503);
   }
 
   try {
     const client = getDb();
-    const devicesSql = auth.caregiverId
-      ? 'SELECT id::text AS id, name, patient_name, created_at FROM devices WHERE caregiver_id = $1::uuid ORDER BY created_at ASC'
-      : 'SELECT id::text AS id, name, patient_name, created_at FROM devices ORDER BY created_at ASC';
-    const devicesParams = auth.caregiverId ? [auth.caregiverId] : [];
-
-    const eventsSql = auth.caregiverId
-      ? `SELECT e.id, e.device_id::text AS device_id, e.event_type, e.confidence, e.detail, e.created_at
-         FROM events e
-         JOIN devices d ON d.id::text = e.device_id::text
-         WHERE d.caregiver_id = $1::uuid
-         ORDER BY e.created_at DESC LIMIT 300`
-      : 'SELECT id, device_id::text AS device_id, event_type, confidence, detail, created_at FROM events ORDER BY created_at DESC LIMIT 300';
-
     const [devicesRes, eventsRes] = await Promise.all([
-      client.query(devicesSql, devicesParams),
-      client.query(eventsSql, devicesParams),
+      client.query('SELECT id::text AS id, name, patient_name, created_at FROM devices ORDER BY created_at ASC'),
+      client.query(
+        'SELECT id, device_id::text AS device_id, event_type, confidence, detail, created_at FROM events ORDER BY created_at DESC LIMIT 300'
+      ),
     ]);
 
     const [acknowledgements, gameSessions, deviceHealth, settingsRows] = await Promise.all([

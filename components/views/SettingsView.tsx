@@ -7,15 +7,11 @@ import type { CaregiverSettings } from '@/types/careconnect';
 interface SettingsViewProps {
   settings: CaregiverSettings;
   onSaveSettings: (next: CaregiverSettings) => Promise<void> | void;
-  onSignOut?: () => void;
-  authMode: 'supabase' | 'passcode' | 'open';
 }
 
 export function SettingsView({
   settings,
   onSaveSettings,
-  onSignOut,
-  authMode,
 }: SettingsViewProps) {
   const [draft, setDraft] = useState<CaregiverSettings>(settings);
   const [saving, setSaving] = useState(false);
@@ -181,31 +177,16 @@ export function SettingsView({
 
       {/* Security & Integration Status */}
       <section className="rounded-lg border border-slate-200 bg-white p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h3 className="font-display text-sm font-semibold text-slate-900">
-              Security, privacy &amp; session configuration
-            </h3>
-          </div>
-          {onSignOut && authMode !== 'open' && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Sign out
-            </button>
-          )}
+        <div className="flex items-center gap-2">
+          <Shield className="h-4 w-4 text-teal-700" aria-hidden="true" />
+          <h3 className="font-display text-sm font-semibold text-slate-900">
+            Security &amp; privacy guarantees
+          </h3>
         </div>
         <dl className="mt-4 divide-y divide-slate-100 text-xs">
           <div className="flex items-center justify-between py-2.5">
             <dt className="text-slate-500">Data backend</dt>
             <dd className="font-medium text-slate-800">PostgreSQL live sync</dd>
-          </div>
-          <div className="flex items-center justify-between py-2.5">
-            <dt className="text-slate-500">Caregiver access control</dt>
-            <dd className="font-mono text-slate-700">{authMode}</dd>
           </div>
           <div className="flex items-center justify-between py-2.5">
             <dt className="text-slate-500">Audio privacy guarantee</dt>

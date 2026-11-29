@@ -5,9 +5,9 @@ CareConnect is a Next.js 15 caregiver monitoring platform designed for ESP32-bas
 ## Architecture
 
 - **Frontend**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4
-- **Backend API**: Next.js Node.js API routes (`/api/events`, `/api/game-sessions`, `/api/alerts/acknowledge`, `/api/device-health`, `/api/settings`, `/api/auth/session`, `/api/health`)
-- **Database**: PostgreSQL via `pg` (`DATABASE_URL` — compatible with Supabase Postgres or Neon) + Row Level Security schema in `supabase-schema.sql` and backward-compatible migration in `migrations/001_careconnect_upgrade.sql`
-- **Authentication**: Optional Supabase Auth (`NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY`) or Caregiver Access Code (`CAREGIVER_ACCESS_CODE`)
+- **Backend API**: Next.js Node.js API routes (`/api/events`, `/api/game-sessions`, `/api/alerts/acknowledge`, `/api/device-health`, `/api/settings`, `/api/health`)
+- **Database**: PostgreSQL via `pg` (`DATABASE_URL` — compatible with Supabase Postgres or Neon) + schema in `supabase-schema.sql` and backward-compatible migration in `migrations/001_careconnect_upgrade.sql`
+- **Device Security**: ESP32 ingestion endpoints verify the server-side `DEVICE_API_KEY` via the `x-device-key` header
 
 ## Navigation & Capabilities
 
@@ -26,8 +26,6 @@ See `.env.example`:
 - `DATABASE_URL` — PostgreSQL connection string (Supabase or Neon)
 - `DEVICE_API_KEY` — 32+ character shared secret for ESP32 `x-device-key` header (server-only)
 - `DEVICE_ID` — Default fallback device identifier (e.g., `esp32-01`)
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` — Optional Supabase Auth & RLS
-- `CAREGIVER_ACCESS_CODE`, `APP_SESSION_SECRET` — Optional passcode gate when Supabase Auth is not enabled
 
 ## Local Development
 

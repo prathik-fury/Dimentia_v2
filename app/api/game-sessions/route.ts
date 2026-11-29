@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateDeviceRequest, getDb, isDatabaseConfigured } from '@/lib/db';
-import { authorizeCaregiverRequest } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateGameSessionPayload } from '@/lib/validation';
 
@@ -20,11 +19,6 @@ export async function GET(req: NextRequest) {
     return fail('Rate limit exceeded', 429, { 'Retry-After': String(rl.retryAfterSeconds) });
   }
 
-  const auth = await authorizeCaregiverRequest(req);
-  if (!auth.authorized) {
-    return fail('Authentication required', 401);
-  }
-
   if (!isDatabaseConfigured()) {
     return fail('Database not configured', 503);
   }
@@ -37,10 +31,6 @@ export async function GET(req: NextRequest) {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
-    if (auth.caregiverId) {
-      params.push(auth.caregiverId);
-      conditions.push(`EXISTS (SELECT 1 FROM devices d WHERE d.id::text = gs.device_id::text AND d.caregiver_id = $${params.length}::uuid)`);
-    }
     if (deviceIdParam) {
       params.push(deviceIdParam);
       conditions.push(`gs.device_id::text = $${params.length}`);
