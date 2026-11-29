@@ -37,20 +37,52 @@ export interface DeviceAuthResult {
   deviceId: string | null;
 }
 
+async function resolveDeviceId(candidate: string): Promise<string> {
+  // Newer Supabase deployments use UUID primary keys and keep the firmware's
+  // human-readable ID (for example "esp32-01") in devices.device_code.
+  // Older Neon deployments may use the readable ID directly as the primary key.
+  if (isDatabaseConfigured()) {
+    try {
+      const client = getDb();
+      const direct = await client.query<{ id: string }>(
+        'SELECT id::text AS id FROM public.devices WHERE id::text = $1 LIMIT 1',
+        [candidate]
+      );
+      if (direct.rows[0]?.id) return direct.rows[0].id;
+    } catch {
+      // Keep compatibility with reduced/legacy database schemas.
+    }
+
+    try {
+      const client = getDb();
+      const byCode = await client.query<{ id: string }>(
+        'SELECT id::text AS id FROM public.devices WHERE device_code = $1 LIMIT 1',
+        [candidate]
+      );
+      if (byCode.rows[0]?.id) return byCode.rows[0].id;
+    } catch {
+      // device_code is optional on older deployments.
+    }
+  }
+  return candidate;
+}
+
 export async function authenticateDeviceRequest(req: NextRequest, requestedDeviceId?: string): Promise<DeviceAuthResult> {
   const supplied = req.headers.get('x-device-key') || '';
   if (!supplied) {
     return { authorized: false, deviceId: null };
   }
 
-  // 1. Check shared DEVICE_API_KEY (existing Neon/Vercel single-device integration)
+  // 1. Check shared DEVICE_API_KEY. Resolve readable firmware IDs to the
+  // database primary key when this deployment uses UUID-backed devices.
   const secret = process.env.DEVICE_API_KEY || '';
   if (secret.length >= 32 && supplied.length === secret.length) {
     const a = Buffer.from(supplied);
     const b = Buffer.from(secret);
     if (timingSafeEqual(a, b)) {
-      const fallbackDeviceId = requestedDeviceId || process.env.DEVICE_ID || 'esp32-01';
-      return { authorized: true, deviceId: fallbackDeviceId };
+      const candidate = requestedDeviceId || process.env.DEVICE_ID || 'esp32-01';
+      const resolved = await resolveDeviceId(candidate);
+      return { authorized: true, deviceId: resolved };
     }
   }
 
