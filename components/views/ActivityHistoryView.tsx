@@ -37,7 +37,6 @@ interface TimelineEntry {
   detail: string;
   tone: 'critical' | 'warning' | 'nominal' | 'neutral';
   confidence: number | null;
-  isSimulated?: boolean;
 }
 
 export function ActivityHistoryView({
@@ -102,7 +101,6 @@ export function ActivityHistoryView({
           detail: e.detail || 'Recorded device event',
           tone,
           confidence: e.confidence,
-          isSimulated: e.is_simulated,
         };
       });
 
@@ -120,7 +118,6 @@ export function ActivityHistoryView({
       detail: a.note ? `${a.caregiver_label}: ${a.note}` : `Action by ${a.caregiver_label}`,
       tone: 'nominal',
       confidence: null,
-      isSimulated: a.is_simulated,
     }));
 
     const q = search.trim().toLowerCase();
@@ -263,12 +260,6 @@ export function ActivityHistoryView({
                         <span className="font-mono text-xs text-slate-600 tabular-nums">
                           {Math.round(entry.confidence * 100)}% confidence
                         </span>
-                      </>
-                    )}
-                    {entry.isSimulated && (
-                      <>
-                        <span className="text-slate-300">·</span>
-                        <span className="text-[11px] text-amber-700">Simulated</span>
                       </>
                     )}
                   </div>

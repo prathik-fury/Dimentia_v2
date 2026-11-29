@@ -8,14 +8,12 @@ import {
   Mic2,
   ShieldAlert,
   Volume2,
-  Zap,
 } from 'lucide-react';
 import type {
   AlertAcknowledgement,
   CaregiverSettings,
   Device,
   DeviceHealthRecord,
-  EventType,
   GameSession,
   MonitorEvent,
   NavSection,
@@ -40,14 +38,12 @@ interface OverviewViewProps {
   deviceHealth: DeviceHealthRecord[];
   settings: CaregiverSettings;
   nowMs: number;
-  isCloudMode: boolean;
   onNavigate: (section: NavSection) => void;
   onAcknowledgeAlert: (
     event: MonitorEvent,
     status: 'acknowledged' | 'false_alarm' | 'resolved',
     note: string
   ) => void;
-  onSimulateEvent?: (eventType: EventType) => void;
 }
 
 export function OverviewView({
@@ -58,10 +54,8 @@ export function OverviewView({
   deviceHealth,
   settings,
   nowMs,
-  isCloudMode,
   onNavigate,
   onAcknowledgeAlert,
-  onSimulateEvent,
 }: OverviewViewProps) {
   const deviceEvents = device ? events.filter((e) => e.device_id === device.id) : [];
   const deviceGames = device ? gameSessions.filter((g) => g.device_id === device.id) : [];
@@ -97,12 +91,6 @@ export function OverviewView({
               <span>Currently monitoring</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono text-slate-600">{device?.device_code || device?.id || 'No device'}</span>
-              {!isCloudMode && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-medium text-amber-700">Simulated Demo Data</span>
-                </>
-              )}
             </div>
             <h2 className="mt-1 font-display text-xl font-semibold text-slate-900">
               {device?.patient_name || 'No patient linked'}
@@ -446,68 +434,12 @@ export function OverviewView({
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <dt className="text-slate-500">Data source</dt>
-                <dd className="font-medium text-slate-700">
-                  {isCloudMode ? 'PostgreSQL API' : 'Simulated preview'}
-                </dd>
+                <dd className="font-medium text-slate-700">PostgreSQL API</dd>
               </div>
             </dl>
           </section>
         </div>
       </div>
-
-      {/* Demo Mode Simulation Bar */}
-      {!isCloudMode && onSimulateEvent && (
-        <section className="rounded-lg border border-dashed border-slate-300 bg-white p-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <Zap className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
-                <span>Demo Event Simulator</span>
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Inject clearly labeled simulated events into this preview session. No real device or database records are altered.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => onSimulateEvent('normal_speech')}
-                className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Normal speech
-              </button>
-              <button
-                type="button"
-                onClick={() => onSimulateEvent('movement')}
-                className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Movement
-              </button>
-              <button
-                type="button"
-                onClick={() => onSimulateEvent('shouting')}
-                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
-              >
-                Possible shouting
-              </button>
-              <button
-                type="button"
-                onClick={() => onSimulateEvent('screaming')}
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100"
-              >
-                Possible screaming
-              </button>
-              <button
-                type="button"
-                onClick={() => onSimulateEvent('fall_detected')}
-                className="rounded-md border border-red-300 bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
-              >
-                Possible fall
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

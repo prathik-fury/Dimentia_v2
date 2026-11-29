@@ -1,26 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ShieldAlert } from 'lucide-react';
-import type {
-  AlertAcknowledgement,
-  CaregiverSettings,
-  Device,
-  DeviceHealthRecord,
-  EventType,
-  GameSession,
-  GameType,
-  MonitorEvent,
-  NavSection,
-} from '@/types/careconnect';
+import { ShieldAlert } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
-  createDemoAcknowledgements,
-  createDemoDeviceHealth,
-  createDemoDevices,
-  createDemoEvents,
-  createDemoGameSessions,
-} from '@/lib/demo-data';
+  type AlertAcknowledgement,
+  type CaregiverSettings,
+  type Device,
+  type DeviceHealthRecord,
+  type GameSession,
+  type MonitorEvent,
+  type NavSection,
+} from '@/types/careconnect';
 import { EVENT_LABELS, getAlertStatus, isAlertEvent } from '@/lib/analytics';
 import { getSupabaseBrowserClient, isSupabaseClientConfigured } from '@/lib/supabase-browser';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -34,28 +25,18 @@ import { DeviceManagementView } from '@/components/views/DeviceManagementView';
 import { ReportsView } from '@/components/views/ReportsView';
 import { SettingsView } from '@/components/views/SettingsView';
 
-const CLOUD_MODE = process.env.NEXT_PUBLIC_CLOUD_MODE === 'true';
-
 export function CareConnectApp() {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [devices, setDevices] = useState<Device[]>(() => (CLOUD_MODE ? [] : createDemoDevices()));
-  const [events, setEvents] = useState<MonitorEvent[]>(() => (CLOUD_MODE ? [] : createDemoEvents()));
-  const [acknowledgements, setAcknowledgements] = useState<AlertAcknowledgement[]>(() =>
-    CLOUD_MODE ? [] : createDemoAcknowledgements()
-  );
-  const [gameSessions, setGameSessions] = useState<GameSession[]>(() =>
-    CLOUD_MODE ? [] : createDemoGameSessions()
-  );
-  const [deviceHealth, setDeviceHealth] = useState<DeviceHealthRecord[]>(() =>
-    CLOUD_MODE ? [] : createDemoDeviceHealth()
-  );
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [events, setEvents] = useState<MonitorEvent[]>([]);
+  const [acknowledgements, setAcknowledgements] = useState<AlertAcknowledgement[]>([]);
+  const [gameSessions, setGameSessions] = useState<GameSession[]>([]);
+  const [deviceHealth, setDeviceHealth] = useState<DeviceHealthRecord[]>([]);
   const [settings, setSettings] = useState<CaregiverSettings>(DEFAULT_SETTINGS);
 
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string>(() =>
-    CLOUD_MODE ? '' : 'demo-01'
-  );
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -72,10 +53,8 @@ export function CareConnectApp() {
 
   const seenAlertIdsRef = useRef<Set<string>>(new Set());
 
-  // Check authentication mode on mount when in cloud mode
+  // Check authentication mode on mount
   useEffect(() => {
-    if (!CLOUD_MODE) return;
-
     let cancelled = false;
     (async () => {
       try {
@@ -116,7 +95,7 @@ export function CareConnectApp() {
 
   // Listen for Supabase auth state changes if configured
   useEffect(() => {
-    if (!CLOUD_MODE || !isSupabaseClientConfigured()) return;
+    if (!isSupabaseClientConfigured()) return;
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -132,8 +111,8 @@ export function CareConnectApp() {
     };
   }, []);
 
-  const refreshCloudData = useCallback(async () => {
-    if (!CLOUD_MODE || authRequired) return;
+  const refreshData = useCallback(async () => {
+    if (authRequired) return;
     setLoading(true);
     try {
       const headers: HeadersInit = authToken ? { Authorization: `Bearer ${authToken}` } : {};
@@ -165,8 +144,8 @@ export function CareConnectApp() {
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message}. Retrying automatically on next sync cycle.`
-          : 'Connection interrupted. Retrying automatically.'
+          ? `${err.message}. Configure DATABASE_URL and run the schema migration to receive live ESP32 data.`
+          : 'Database connection unavailable.'
       );
     } finally {
       setLoading(false);
@@ -174,11 +153,11 @@ export function CareConnectApp() {
   }, [authRequired, authToken]);
 
   useEffect(() => {
-    if (!CLOUD_MODE || authRequired) return;
-    void refreshCloudData();
-    const id = setInterval(() => void refreshCloudData(), 10_000);
+    if (authRequired) return;
+    void refreshData();
+    const id = setInterval(() => void refreshData(), 10_000);
     return () => clearInterval(id);
-  }, [refreshCloudData, authRequired]);
+  }, [refreshData, authRequired]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 15_000);
@@ -230,27 +209,6 @@ export function CareConnectApp() {
     status: 'acknowledged' | 'false_alarm' | 'resolved',
     note: string
   ) => {
-    const responseSec = Math.max(
-      0,
-      Math.round((Date.now() - new Date(event.created_at).getTime()) / 1000)
-    );
-
-    if (!CLOUD_MODE) {
-      const demoAck: AlertAcknowledgement = {
-        id: `sim-ack-${Date.now()}`,
-        event_id: event.id,
-        device_id: event.device_id,
-        status,
-        caregiver_label: 'Demo Caregiver',
-        note: note || `Marked as ${status.replace('_', ' ')}`,
-        response_time_seconds: responseSec,
-        created_at: new Date().toISOString(),
-        is_simulated: true,
-      };
-      setAcknowledgements((prev) => [demoAck, ...prev]);
-      return;
-    }
-
     try {
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -277,8 +235,6 @@ export function CareConnectApp() {
   };
 
   const handleSaveSettings = async (next: CaregiverSettings) => {
-    setSettings(next);
-    if (!CLOUD_MODE) return;
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
@@ -292,103 +248,7 @@ export function CareConnectApp() {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Unable to save settings');
     }
-  };
-
-  const handleSimulateEvent = (eventType: EventType) => {
-    if (CLOUD_MODE || !selectedDevice) return;
-    const nowIso = new Date().toISOString();
-    const confidence =
-      eventType === 'fall_detected'
-        ? 0.91
-        : eventType === 'screaming'
-        ? 0.89
-        : eventType === 'shouting'
-        ? 0.84
-        : eventType === 'normal_speech'
-        ? 0.93
-        : null;
-
-    const detailMap: Partial<Record<EventType, string>> = {
-      fall_detected: 'Simulated possible fall sequence (MPU6050 prototype test)',
-      screaming: 'Simulated possible screaming classification (INMP441)',
-      shouting: 'Simulated possible shouting classification (INMP441)',
-      normal_speech: 'Simulated routine conversational audio',
-      movement: 'Simulated patient movement activity',
-    };
-
-    const newEv: MonitorEvent = {
-      id: `sim-evt-${Date.now()}`,
-      device_id: selectedDevice.id,
-      event_type: eventType,
-      confidence,
-      detail: detailMap[eventType] || 'Simulated event',
-      created_at: nowIso,
-      is_simulated: true,
-    };
-
-    setEvents((prev) => [newEv, ...prev]);
-    setDeviceHealth((prev) =>
-      prev.map((h) =>
-        h.device_id === selectedDevice.id
-          ? { ...h, last_heartbeat_at: nowIso, updated_at: nowIso }
-          : h
-      )
-    );
-  };
-
-  const handleSimulateGameSession = (gameType: GameType) => {
-    if (CLOUD_MODE || !selectedDevice) return;
-    const nowIso = new Date().toISOString();
-    const session: GameSession =
-      gameType === 'memory_match'
-        ? {
-            id: `sim-gs-${Date.now()}`,
-            device_id: selectedDevice.id,
-            session_id: `sim-mm-${Date.now()}`,
-            game_type: 'memory_match',
-            duration_seconds: 86,
-            moves: 15,
-            correct_answers: 6,
-            incorrect_attempts: 2,
-            highest_level: null,
-            avg_response_ms: null,
-            score: 90,
-            completion_status: 'completed',
-            played_at: nowIso,
-            created_at: nowIso,
-            is_simulated: true,
-          }
-        : {
-            id: `sim-gs-${Date.now()}`,
-            device_id: selectedDevice.id,
-            session_id: `sim-sm-${Date.now()}`,
-            game_type: 'sequence_memory',
-            duration_seconds: 104,
-            moves: null,
-            correct_answers: 6,
-            incorrect_attempts: 1,
-            highest_level: 6,
-            avg_response_ms: 1420,
-            score: 60,
-            completion_status: 'completed',
-            played_at: nowIso,
-            created_at: nowIso,
-            is_simulated: true,
-          };
-
-    setGameSessions((prev) => [session, ...prev]);
-    setEvents((prev) => [
-      {
-        id: `sim-game-evt-${Date.now()}`,
-        device_id: selectedDevice.id,
-        event_type: 'game_completed',
-        confidence: null,
-        detail: `Simulated ${gameType === 'memory_match' ? 'Memory Match' : 'Sequence Memory'} session completed`,
-        created_at: nowIso,
-        is_simulated: true,
-      },
-      ...prev,
-    ]);
+    setSettings(next);
   };
 
   const handlePasscodeLogin = async (e: React.FormEvent) => {
@@ -436,8 +296,7 @@ export function CareConnectApp() {
     setAuthRequired(true);
   };
 
-  // Caregiver Sign-in Gate (when Cloud Mode + Auth are enabled)
-  if (CLOUD_MODE && authRequired) {
+  if (authRequired) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-8">
@@ -527,7 +386,6 @@ export function CareConnectApp() {
         unacknowledgedFalls={openFallCount}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        isCloudMode={CLOUD_MODE}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -537,32 +395,14 @@ export function CareConnectApp() {
           selectedDeviceId={selectedDevice?.id ?? ''}
           onSelectDevice={setSelectedDeviceId}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onRefresh={() => void refreshCloudData()}
+          onRefresh={() => void refreshData()}
           loading={loading}
           lastUpdated={lastUpdated}
-          isCloudMode={CLOUD_MODE}
           unacknowledgedCount={openAlertsForSelected.length}
           onJumpToAlerts={() => setActiveSection('fall-detection')}
         />
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
-          {/* Explicit Demo Mode Banner */}
-          {!CLOUD_MODE && (
-            <div className="no-print mb-6 flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2.5 text-slate-600">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-slate-900">Simulated Demonstration Mode:</span>{' '}
-                  All patient profiles, device statuses, alerts, and game telemetry below are simulated preview data. Configure <code className="font-mono text-slate-800">DATABASE_URL</code>, <code className="font-mono text-slate-800">DEVICE_API_KEY</code>, and <code className="font-mono text-slate-800">NEXT_PUBLIC_CLOUD_MODE=true</code> to connect real ESP32 devices.
-                </div>
-              </div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-700 whitespace-nowrap shrink-0">
-                DEMO DATA
-              </span>
-            </div>
-          )}
-
-          {/* Transient Network / API Error Banner */}
           {error && (
             <div className="no-print mb-6 flex items-center gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
               <ShieldAlert className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
@@ -579,10 +419,8 @@ export function CareConnectApp() {
               deviceHealth={deviceHealth}
               settings={settings}
               nowMs={nowMs}
-              isCloudMode={CLOUD_MODE}
               onNavigate={setActiveSection}
               onAcknowledgeAlert={handleAcknowledgeAlert}
-              onSimulateEvent={handleSimulateEvent}
             />
           )}
 
@@ -592,7 +430,6 @@ export function CareConnectApp() {
               events={events}
               acknowledgements={acknowledgements}
               nowMs={nowMs}
-              isCloudMode={CLOUD_MODE}
               onAcknowledgeAlert={handleAcknowledgeAlert}
             />
           )}
@@ -614,8 +451,6 @@ export function CareConnectApp() {
               device={selectedDevice}
               sessions={gameSessions}
               nowMs={nowMs}
-              isCloudMode={CLOUD_MODE}
-              onSimulateGameSession={handleSimulateGameSession}
             />
           )}
 
@@ -650,14 +485,12 @@ export function CareConnectApp() {
               deviceHealth={deviceHealth}
               settings={settings}
               nowMs={nowMs}
-              isCloudMode={CLOUD_MODE}
             />
           )}
 
           {activeSection === 'settings' && (
             <SettingsView
               settings={settings}
-              isCloudMode={CLOUD_MODE}
               onSaveSettings={handleSaveSettings}
               onSignOut={handleSignOut}
               authMode={authMode}

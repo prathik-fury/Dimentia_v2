@@ -6,7 +6,6 @@ import type { CaregiverSettings } from '@/types/careconnect';
 
 interface SettingsViewProps {
   settings: CaregiverSettings;
-  isCloudMode: boolean;
   onSaveSettings: (next: CaregiverSettings) => Promise<void> | void;
   onSignOut?: () => void;
   authMode: 'supabase' | 'passcode' | 'open';
@@ -14,7 +13,6 @@ interface SettingsViewProps {
 
 export function SettingsView({
   settings,
-  isCloudMode,
   onSaveSettings,
   onSignOut,
   authMode,
@@ -46,7 +44,7 @@ export function SettingsView({
     setSavedNotice('');
     try {
       await onSaveSettings(draft);
-      setSavedNotice(isCloudMode ? 'Saved to database.' : 'Applied to current demo session.');
+      setSavedNotice('Settings saved to database.');
     } finally {
       setSaving(false);
     }
@@ -202,10 +200,8 @@ export function SettingsView({
         </div>
         <dl className="mt-4 divide-y divide-slate-100 text-xs">
           <div className="flex items-center justify-between py-2.5">
-            <dt className="text-slate-500">Operating mode</dt>
-            <dd className="font-medium text-slate-800">
-              {isCloudMode ? 'Cloud / PostgreSQL live sync' : 'Simulated Demo Mode'}
-            </dd>
+            <dt className="text-slate-500">Data backend</dt>
+            <dd className="font-medium text-slate-800">PostgreSQL live sync</dd>
           </div>
           <div className="flex items-center justify-between py-2.5">
             <dt className="text-slate-500">Caregiver access control</dt>

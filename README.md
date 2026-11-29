@@ -11,9 +11,9 @@ CareConnect is a Next.js 15 caregiver monitoring platform designed for ESP32-bas
 
 ## Navigation & Capabilities
 
-1. **Overview**: Patient status, device online/offline state, last heartbeat, unacknowledged alert triage, recent activity, today's games, and simulated demo tools (in Demo Mode).
+1. **Overview**: Patient status, device online/offline state, last heartbeat, unacknowledged alert triage, recent activity, and today's games.
 2. **Fall Detection**: Experimental 6-stage MPU6050 fall-detection sequence reference, unresolved alert queue, caregiver acknowledgement / false-alarm / resolution workflow, response time calculation, and audit history.
-3. **Audio Intelligence**: INMP441 + Edge Impulse acoustic metadata monitoring (`normal_speech`, `background_noise`, `shouting`, `screaming`), 7-day trend charts, confidence threshold filtering, and privacy-preserving metadata-only storage.
+3. **Audio Intelligence**: INMP441 + Edge Impulse acoustic metadata monitoring (`normal_speech`, `background_noise`, `shouting`, `screaming`), 7-day trend charts, confidence threshold filtering, and metadata-only storage.
 4. **Game Analysis**: Dedicated analytics for **Memory Match** and **Sequence Memory** (trends, completion rates, duration, response times, session history table, and `POST /api/game-sessions` telemetry contract).
 5. **Activity History**: Chronological timeline merging device events and caregiver actions with heartbeat-spam suppression toggle and multi-axis filters.
 6. **Device Management**: ESP32 connection telemetry plus explicit `Connected` / `Disconnected` / `Not reported` / `Communication error` diagnostics for MPU6050, INMP441, and OLED.
@@ -26,7 +26,6 @@ See `.env.example`:
 - `DATABASE_URL` — PostgreSQL connection string (Supabase or Neon)
 - `DEVICE_API_KEY` — 32+ character shared secret for ESP32 `x-device-key` header (server-only)
 - `DEVICE_ID` — Default fallback device identifier (e.g., `esp32-01`)
-- `NEXT_PUBLIC_CLOUD_MODE` — Set `"true"` to enable live PostgreSQL sync; omit or `"false"` for Demo Mode
 - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` — Optional Supabase Auth & RLS
 - `CAREGIVER_ACCESS_CODE`, `APP_SESSION_SECRET` — Optional passcode gate when Supabase Auth is not enabled
 
@@ -37,7 +36,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Without `NEXT_PUBLIC_CLOUD_MODE=true`, CareConnect runs in **Demo Mode** with clearly labeled simulated patient and telemetry records.
+Open `http://localhost:3000`. Configure `DATABASE_URL` and `DEVICE_API_KEY` to connect your PostgreSQL database and ESP32 wearables.
 
 ## Database Setup & Migration
 

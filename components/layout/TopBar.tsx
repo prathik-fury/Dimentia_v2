@@ -14,7 +14,6 @@ interface TopBarProps {
   onRefresh: () => void;
   loading: boolean;
   lastUpdated: Date | null;
-  isCloudMode: boolean;
   unacknowledgedCount: number;
   onJumpToAlerts: () => void;
 }
@@ -28,7 +27,6 @@ export function TopBar({
   onRefresh,
   loading,
   lastUpdated,
-  isCloudMode,
   unacknowledgedCount,
   onJumpToAlerts,
 }: TopBarProps) {
@@ -92,19 +90,17 @@ export function TopBar({
           </span>
         </button>
 
-        {isCloudMode && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {lastUpdated ? `Synced ${formatRelativeTime(lastUpdated.toISOString())}` : 'Sync'}
-            </span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span className="hidden sm:inline">
+            {lastUpdated ? `Synced ${formatRelativeTime(lastUpdated.toISOString())}` : 'Sync'}
+          </span>
+        </button>
       </div>
     </header>
   );

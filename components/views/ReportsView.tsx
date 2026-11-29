@@ -31,7 +31,6 @@ interface ReportsViewProps {
   deviceHealth: DeviceHealthRecord[];
   settings: CaregiverSettings;
   nowMs: number;
-  isCloudMode: boolean;
 }
 
 export function ReportsView({
@@ -42,7 +41,6 @@ export function ReportsView({
   deviceHealth,
   settings,
   nowMs,
-  isCloudMode,
 }: ReportsViewProps) {
   const todayIso = new Date(nowMs).toISOString().slice(0, 10);
   const weekAgoIso = new Date(nowMs - 6 * 86_400_000).toISOString().slice(0, 10);
@@ -219,7 +217,7 @@ export function ReportsView({
         <div className="flex flex-col gap-2 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="text-xs font-medium text-teal-700">
-              CareConnect Caregiver Summary Report {!isCloudMode ? '· Simulated Demo Data' : ''}
+              CareConnect Caregiver Summary Report
             </div>
             <h2 className="mt-1 font-display text-lg font-semibold text-slate-900">
               {device?.patient_name || 'No patient selected'}

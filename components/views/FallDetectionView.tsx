@@ -16,7 +16,6 @@ interface FallDetectionViewProps {
   events: MonitorEvent[];
   acknowledgements: AlertAcknowledgement[];
   nowMs: number;
-  isCloudMode: boolean;
   onAcknowledgeAlert: (
     event: MonitorEvent,
     status: 'acknowledged' | 'false_alarm' | 'resolved',
@@ -38,7 +37,6 @@ export function FallDetectionView({
   events,
   acknowledgements,
   nowMs,
-  isCloudMode,
   onAcknowledgeAlert,
 }: FallDetectionViewProps) {
   const [selectedEventId, setSelectedEventId] = useState<string | number | null>(null);
@@ -97,7 +95,6 @@ export function FallDetectionView({
         <div>
           <span className="font-semibold">Experimental Fall-Detection Prototype:</span>{' '}
           MPU6050 threshold predictions are experimental and not medically validated. Never display or treat a single prediction as a medically confirmed fall.
-          {!isCloudMode && ' Current records are clearly labeled simulated preview data.'}
         </div>
       </div>
 

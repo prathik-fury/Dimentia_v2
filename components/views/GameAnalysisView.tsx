@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Code2, Gamepad2, Info, Plus } from 'lucide-react';
+import { Code2, Gamepad2, Info } from 'lucide-react';
 import type { Device, GameSession, GameType } from '@/types/careconnect';
 import {
   buildDailyBuckets,
@@ -21,16 +21,12 @@ interface GameAnalysisViewProps {
   device: Device | null;
   sessions: GameSession[];
   nowMs: number;
-  isCloudMode: boolean;
-  onSimulateGameSession?: (gameType: GameType) => void;
 }
 
 export function GameAnalysisView({
   device,
   sessions,
   nowMs,
-  isCloudMode,
-  onSimulateGameSession,
 }: GameAnalysisViewProps) {
   const [gameFilter, setGameFilter] = useState<'all' | GameType>('all');
   const [dateRange, setDateRange] = useState<'7d' | '14d' | '30d' | 'all'>('14d');
@@ -129,7 +125,6 @@ export function GameAnalysisView({
           <div>
             <span className="font-semibold text-slate-900">Engagement &amp; Gameplay Telemetry:</span>{' '}
             Tracks ESP32 OLED Memory Match and Sequence Memory sessions only. Metrics measure gameplay participation and do not diagnose dementia or cognitive impairment.
-            {!isCloudMode && ' Displayed sessions are clearly marked simulated test data.'}
           </div>
         </div>
 
@@ -186,33 +181,6 @@ x-device-key: <DEVICE_API_KEY>
 }`}
           </pre>
         </section>
-      )}
-
-      {/* Demo / Test Session Simulator */}
-      {!isCloudMode && onSimulateGameSession && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-xs">
-          <span className="text-slate-600">
-            <strong className="text-slate-900">Test Session Generator (Simulated):</strong> Add a sample session to test charts and filters.
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => onSimulateGameSession('memory_match')}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add Memory Match test</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSimulateGameSession('sequence_memory')}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add Sequence Memory test</span>
-            </button>
-          </div>
-        </div>
       )}
 
       {/* A & B: Side-by-Side Game Analytics */}
@@ -456,9 +424,6 @@ x-device-key: <DEVICE_API_KEY>
                   <tr key={s.id} className="hover:bg-slate-50/60">
                     <td className="px-5 py-3 font-medium text-slate-900 whitespace-nowrap">
                       {s.game_type === 'memory_match' ? 'Memory Match' : 'Sequence Memory'}
-                      {s.is_simulated && (
-                        <span className="ml-2 text-[11px] font-normal text-amber-700">(Simulated)</span>
-                      )}
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-600 tabular-nums whitespace-nowrap">
                       {formatDateTime(s.played_at)}

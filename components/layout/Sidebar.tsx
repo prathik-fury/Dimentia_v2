@@ -38,7 +38,6 @@ interface SidebarProps {
   unacknowledgedFalls: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  isCloudMode: boolean;
 }
 
 export function Sidebar({
@@ -48,7 +47,6 @@ export function Sidebar({
   unacknowledgedFalls,
   mobileOpen,
   onCloseMobile,
-  isCloudMode,
 }: SidebarProps) {
   return (
     <>
@@ -135,11 +133,9 @@ export function Sidebar({
         </nav>
 
         <div className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          <div className="font-medium text-slate-700">
-            {isCloudMode ? 'PostgreSQL / Cloud Sync' : 'Demo Simulation Mode'}
-          </div>
+          <div className="font-medium text-slate-700">CareConnect Monitor</div>
           <p className="mt-1 leading-relaxed text-slate-500">
-            Prototype caregiver monitor. Metadata only · Not a medical emergency service.
+            Metadata only · Not a medical emergency response service.
           </p>
         </div>
       </aside>

@@ -47,7 +47,6 @@ export interface MonitorEvent {
   detail: string;
   metadata?: Record<string, unknown>;
   created_at: string;
-  is_simulated?: boolean;
 }
 
 export interface AlertAcknowledgement {
@@ -59,7 +58,6 @@ export interface AlertAcknowledgement {
   note: string;
   response_time_seconds: number | null;
   created_at: string;
-  is_simulated?: boolean;
 }
 
 export interface GameSession {
@@ -77,7 +75,6 @@ export interface GameSession {
   completion_status: GameCompletionStatus;
   played_at: string;
   created_at: string;
-  is_simulated?: boolean;
 }
 
 export interface DeviceHealthRecord {
@@ -93,7 +90,6 @@ export interface DeviceHealthRecord {
   oled_status: SensorHealthState;
   oled_checked_at: string | null;
   updated_at: string;
-  is_simulated?: boolean;
 }
 
 export interface CaregiverSettings {
@@ -103,6 +99,14 @@ export interface CaregiverSettings {
   heartbeat_timeout_seconds: number;
   browser_notifications_enabled: boolean;
 }
+
+export const DEFAULT_SETTINGS: CaregiverSettings = {
+  shouting_confidence_threshold: 0.7,
+  screaming_confidence_threshold: 0.65,
+  fall_confidence_threshold: 0.75,
+  heartbeat_timeout_seconds: 90,
+  browser_notifications_enabled: false,
+};
 
 export interface MemoryMatchStats {
   totalGames: number;
