@@ -4,17 +4,27 @@ import type { NextRequest } from 'next/server';
 
 let pool: Pool | undefined;
 
+function getDatabaseUrl(): string {
+  return (
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    ''
+  ).trim();
+}
+
 export function isDatabaseConfigured(): boolean {
-  return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
+  return getDatabaseUrl().length > 0;
 }
 
 export function getDb(): Pool {
-  if (!process.env.DATABASE_URL) {
-    throw new Error('DATABASE_URL not configured');
+  const connectionString = getDatabaseUrl();
+  if (!connectionString) {
+    throw new Error('DATABASE_URL / POSTGRES_URL not configured');
   }
   if (!pool) {
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString,
       max: 5,
       ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     });
