@@ -58,7 +58,7 @@ create index if not exists events_type_created_idx on public.events(event_type, 
 -- or run supabase-schema.sql directly on Supabase UUID deployments.
 create table if not exists public.alert_acknowledgements (
   id bigint generated always as identity primary key,
-  event_id bigint not null,
+  event_id text not null,
   device_id text not null,
   status text not null check (status in ('acknowledged', 'false_alarm', 'resolved')),
   caregiver_label text not null default 'Caregiver',

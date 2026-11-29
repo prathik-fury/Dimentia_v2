@@ -185,6 +185,13 @@ export function validateGameSessionPayload(value: unknown): GameSessionPayload |
   };
 }
 
+export interface BulkAcknowledgePayload {
+  event_ids: (string | number)[];
+  status: 'acknowledged' | 'false_alarm' | 'resolved';
+  note: string;
+  caregiver_label?: string;
+}
+
 export function validateAcknowledgePayload(value: unknown): AcknowledgePayload | null {
   if (!isPlainObject(value)) return null;
   if (typeof value.event_id !== 'string' && typeof value.event_id !== 'number') return null;
@@ -196,6 +203,31 @@ export function validateAcknowledgePayload(value: unknown): AcknowledgePayload |
   return {
     event_id: value.event_id,
     device_id: value.device_id.trim(),
+    status: value.status,
+    note: typeof value.note === 'string' ? value.note.trim() : '',
+    caregiver_label: typeof value.caregiver_label === 'string' && value.caregiver_label.trim() ? value.caregiver_label.trim() : undefined,
+  };
+}
+
+export function validateBulkAcknowledgePayload(value: unknown): BulkAcknowledgePayload | null {
+  if (!isPlainObject(value)) return null;
+  if (!Array.isArray(value.event_ids) || value.event_ids.length === 0 || value.event_ids.length > 300) return null;
+  const ids: (string | number)[] = [];
+  for (const item of value.event_ids) {
+    if (typeof item === 'number' && Number.isFinite(item)) {
+      ids.push(item);
+    } else if (typeof item === 'string' && item.trim().length > 0 && item.length <= 100) {
+      ids.push(item.trim());
+    } else {
+      return null;
+    }
+  }
+  if (value.status !== 'acknowledged' && value.status !== 'false_alarm' && value.status !== 'resolved') return null;
+  if (value.note !== undefined && (typeof value.note !== 'string' || value.note.length > 600)) return null;
+  if (value.caregiver_label !== undefined && (typeof value.caregiver_label !== 'string' || value.caregiver_label.length > 100)) return null;
+
+  return {
+    event_ids: ids,
     status: value.status,
     note: typeof value.note === 'string' ? value.note.trim() : '',
     caregiver_label: typeof value.caregiver_label === 'string' && value.caregiver_label.trim() ? value.caregiver_label.trim() : undefined,

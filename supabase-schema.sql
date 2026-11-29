@@ -111,7 +111,7 @@ create table if not exists public.device_health (
 
 -- 7. Caregiver Alert Thresholds & Notification Preferences
 create table if not exists public.caregiver_settings (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default 'default',
   caregiver_id uuid unique references auth.users(id) on delete cascade,
   shouting_confidence_threshold double precision not null default 0.70 check (shouting_confidence_threshold >= 0 and shouting_confidence_threshold <= 1),
   screaming_confidence_threshold double precision not null default 0.65 check (screaming_confidence_threshold >= 0 and screaming_confidence_threshold <= 1),

@@ -155,6 +155,32 @@ export function CareConnectApp() {
     }
   };
 
+  const handleAcknowledgeMany = async (
+    targetEvents: MonitorEvent[],
+    status: 'acknowledged' | 'false_alarm' | 'resolved',
+    note: string
+  ) => {
+    if (targetEvents.length === 0) return;
+    try {
+      const res = await fetch('/api/alerts/acknowledge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_ids: targetEvents.map((e) => e.id),
+          status,
+          note,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to record acknowledgements');
+      if (Array.isArray(data.acknowledgements)) {
+        setAcknowledgements((prev) => [...data.acknowledgements, ...prev]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save bulk alert action');
+    }
+  };
+
   const handleSaveSettings = async (next: CaregiverSettings) => {
     const res = await fetch('/api/settings', {
       method: 'POST',
@@ -190,7 +216,7 @@ export function CareConnectApp() {
           loading={loading}
           lastUpdated={lastUpdated}
           unacknowledgedCount={openAlertsForSelected.length}
-          onJumpToAlerts={() => setActiveSection('fall-detection')}
+          onJumpToAlerts={() => setActiveSection(openFallCount > 0 ? 'fall-detection' : 'audio-intelligence')}
         />
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
@@ -212,6 +238,7 @@ export function CareConnectApp() {
               nowMs={nowMs}
               onNavigate={setActiveSection}
               onAcknowledgeAlert={handleAcknowledgeAlert}
+              onAcknowledgeMany={handleAcknowledgeMany}
             />
           )}
 

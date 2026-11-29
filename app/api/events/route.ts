@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateDeviceRequest, getDb, isDatabaseConfigured, querySafe } from '@/lib/db';
+import { authenticateDeviceRequest, ensureUpgradeTables, getDb, isDatabaseConfigured, querySafe } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateEventPayload } from './validation';
 
@@ -24,17 +24,18 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const [devicesRes, eventsRes] = await Promise.all([
       client.query('SELECT id::text AS id, name, patient_name, created_at FROM devices ORDER BY created_at ASC'),
       client.query(
-        'SELECT id, device_id::text AS device_id, event_type, confidence, detail, created_at FROM events ORDER BY created_at DESC LIMIT 300'
+        'SELECT id::text AS id, device_id::text AS device_id, event_type, confidence, detail, created_at FROM events ORDER BY created_at DESC LIMIT 300'
       ),
     ]);
 
     const [acknowledgements, gameSessions, deviceHealth, settingsRows] = await Promise.all([
       querySafe(
-        'SELECT id, event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at FROM alert_acknowledgements ORDER BY created_at DESC LIMIT 300'
+        'SELECT id::text AS id, event_id::text AS event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at FROM alert_acknowledgements ORDER BY created_at DESC LIMIT 300'
       ),
       querySafe(
         'SELECT id::text AS id, device_id::text AS device_id, session_id, game_type, duration_seconds, moves, correct_answers, incorrect_attempts, highest_level, avg_response_ms, score, completion_status, played_at, created_at FROM game_sessions ORDER BY played_at DESC LIMIT 200'
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const deviceId = deviceAuth.deviceId;
     const isHeartbeat = event.event_type === 'device_heartbeat';

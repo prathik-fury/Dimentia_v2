@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, isDatabaseConfigured } from '@/lib/db';
+import { ensureUpgradeTables, getDb, isDatabaseConfigured } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { validateAcknowledgePayload } from '@/lib/validation';
+import { validateAcknowledgePayload, validateBulkAcknowledgePayload } from '@/lib/validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,9 +13,10 @@ export async function GET() {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const res = await client.query(
-      'SELECT id, event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at FROM alert_acknowledgements ORDER BY created_at DESC LIMIT 300'
+      'SELECT id::text AS id, event_id::text AS event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at FROM alert_acknowledgements ORDER BY created_at DESC LIMIT 300'
     );
     return NextResponse.json({ acknowledgements: res.rows }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
@@ -36,15 +37,60 @@ export async function POST(req: NextRequest) {
     return fail('Invalid JSON', 400);
   }
 
-  const payload = validateAcknowledgePayload(raw);
-  if (!payload) return fail('Invalid acknowledgement payload', 400);
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
+  const bulk = validateBulkAcknowledgePayload(raw);
+  if (bulk) {
+    try {
+      await ensureUpgradeTables();
+      const client = getDb();
+      const idStrings = bulk.event_ids.map((v) => String(v));
+      const eventsRes = await client.query<{ id: string; created_at: string; device_id: string }>(
+        'SELECT id::text AS id, created_at, device_id::text AS device_id FROM events WHERE id::text = ANY($1::text[])',
+        [idStrings]
+      );
+      if (eventsRes.rows.length === 0) {
+        return fail('No matching events found', 404);
+      }
+
+      const inserted = [];
+      for (const ev of eventsRes.rows) {
+        const eventCreated = new Date(ev.created_at).getTime();
+        const responseTimeSeconds = Number.isFinite(eventCreated)
+          ? Math.max(0, Math.round((Date.now() - eventCreated) / 1000))
+          : null;
+        const res = await client.query(
+          `INSERT INTO alert_acknowledgements (event_id, device_id, status, caregiver_label, note, response_time_seconds)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING id::text AS id, event_id::text AS event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at`,
+          [
+            ev.id,
+            ev.device_id,
+            bulk.status,
+            bulk.caregiver_label || 'Caregiver',
+            bulk.note,
+            responseTimeSeconds,
+          ]
+        );
+        if (res.rows[0]) inserted.push(res.rows[0]);
+      }
+
+      return NextResponse.json({ ok: true, acknowledgements: inserted }, { status: 201 });
+    } catch (error) {
+      console.error('POST /api/alerts/acknowledge (bulk) failed', error);
+      return fail('Could not save acknowledgements', 503);
+    }
+  }
+
+  const payload = validateAcknowledgePayload(raw);
+  if (!payload) return fail('Invalid acknowledgement payload', 400);
+
   try {
+    await ensureUpgradeTables();
     const client = getDb();
-    const eventCheck = await client.query<{ created_at: string; device_id: string }>(
-      'SELECT created_at, device_id::text AS device_id FROM events WHERE id = $1 LIMIT 1',
-      [payload.event_id]
+    const eventCheck = await client.query<{ id: string; created_at: string; device_id: string }>(
+      'SELECT id::text AS id, created_at, device_id::text AS device_id FROM events WHERE id::text = $1 LIMIT 1',
+      [String(payload.event_id)]
     );
     if (eventCheck.rows.length === 0) {
       return fail('Event not found', 404);
@@ -58,9 +104,9 @@ export async function POST(req: NextRequest) {
     const res = await client.query(
       `INSERT INTO alert_acknowledgements (event_id, device_id, status, caregiver_label, note, response_time_seconds)
        VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at`,
+       RETURNING id::text AS id, event_id::text AS event_id, device_id::text AS device_id, status, caregiver_label, note, response_time_seconds, created_at`,
       [
-        payload.event_id,
+        eventCheck.rows[0].id,
         eventCheck.rows[0].device_id,
         payload.status,
         payload.caregiver_label || 'Caregiver',

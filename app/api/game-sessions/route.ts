@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateDeviceRequest, getDb, isDatabaseConfigured } from '@/lib/db';
+import { authenticateDeviceRequest, ensureUpgradeTables, getDb, isDatabaseConfigured } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateGameSessionPayload } from '@/lib/validation';
 
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const deviceIdParam = req.nextUrl.searchParams.get('device_id');
     const gameTypeParam = req.nextUrl.searchParams.get('game_type');
@@ -89,6 +90,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const res = await client.query(
       `INSERT INTO game_sessions (

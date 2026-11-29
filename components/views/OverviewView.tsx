@@ -44,6 +44,11 @@ interface OverviewViewProps {
     status: 'acknowledged' | 'false_alarm' | 'resolved',
     note: string
   ) => void;
+  onAcknowledgeMany?: (
+    events: MonitorEvent[],
+    status: 'acknowledged' | 'false_alarm' | 'resolved',
+    note: string
+  ) => void;
 }
 
 export function OverviewView({
@@ -56,6 +61,7 @@ export function OverviewView({
   nowMs,
   onNavigate,
   onAcknowledgeAlert,
+  onAcknowledgeMany,
 }: OverviewViewProps) {
   const deviceEvents = device ? events.filter((e) => e.device_id === device.id) : [];
   const deviceGames = device ? gameSessions.filter((g) => g.device_id === device.id) : [];
@@ -164,14 +170,37 @@ export function OverviewView({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('fall-detection')}
-              className="inline-flex items-center gap-1.5 self-start rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-900 hover:bg-red-50 whitespace-nowrap shrink-0"
-            >
-              <span>Open Fall Triage</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+              {onAcknowledgeMany && openAlerts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAcknowledgeMany(openAlerts, 'acknowledged', 'Bulk reviewed from overview')
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 whitespace-nowrap"
+                >
+                  Acknowledge all ({openAlerts.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate(
+                    openAlerts.some((e) => e.event_type === 'fall_detected')
+                      ? 'fall-detection'
+                      : 'audio-intelligence'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-900 hover:bg-red-50 whitespace-nowrap"
+              >
+                <span>
+                  {openAlerts.some((e) => e.event_type === 'fall_detected')
+                    ? 'Open Fall Triage'
+                    : 'Open Audio Triage'}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div className="mt-4 divide-y divide-red-200/70 rounded-md border border-red-200 bg-white">

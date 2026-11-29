@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, isDatabaseConfigured } from '@/lib/db';
+import { ensureUpgradeTables, getDb, isDatabaseConfigured } from '@/lib/db';
 import { validateSettingsPayload } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -12,6 +12,7 @@ export async function GET() {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const res = await client.query(
       'SELECT shouting_confidence_threshold, screaming_confidence_threshold, fall_confidence_threshold, heartbeat_timeout_seconds, browser_notifications_enabled FROM caregiver_settings LIMIT 1'
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     await client.query(
       `INSERT INTO caregiver_settings (

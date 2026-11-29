@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateDeviceRequest, getDb, isDatabaseConfigured } from '@/lib/db';
+import { authenticateDeviceRequest, ensureUpgradeTables, getDb, isDatabaseConfigured } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { validateDeviceHealthPayload } from '@/lib/validation';
 
@@ -13,6 +13,7 @@ export async function GET() {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     const res = await client.query(
       'SELECT device_id::text AS device_id, last_heartbeat_at, firmware_version, wifi_rssi, uptime_seconds, mpu6050_status, mpu6050_checked_at, inmp441_status, inmp441_checked_at, oled_status, oled_checked_at, updated_at FROM device_health'
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
   if (!isDatabaseConfigured()) return fail('Database not configured', 503);
 
   try {
+    await ensureUpgradeTables();
     const client = getDb();
     await client.query(
       `INSERT INTO device_health (
