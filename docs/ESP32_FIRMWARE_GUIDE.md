@@ -1,8 +1,6 @@
 # CareConnect ESP32 Firmware & API Integration Guide
 
-This document specifies the exact HTTPS endpoints, authentication headers, and JSON payloads expected by the upgraded CareConnect platform.
-
----
+This guide documents the V8 firmware integration with the **Dimentia_v2** CareConnect dashboard.
 
 ## 1. Authentication
 
@@ -10,114 +8,101 @@ All ESP32 ingestion endpoints require:
 - Header: `x-device-key: <RAW_DEVICE_SECRET>`
 - Header: `Content-Type: application/json`
 
-Two device authentication modes are supported simultaneously on the server:
-1. **Shared Key (`DEVICE_API_KEY`)**: Matches `process.env.DEVICE_API_KEY` (32+ chars, verified via constant-time `timingSafeEqual`). Associates with `device_id` in payload or `process.env.DEVICE_ID`.
-2. **Per-Device Supabase Hash (`devices.device_key_hash`)**: Computes SHA-256 of `x-device-key` and resolves the matching `devices.id` row automatically.
+The server supports:
+1. **Shared key (`DEVICE_API_KEY`)**: Matches the Vercel environment variable and associates the request with the supplied `device_id` (or configured default).
+2. **Per-device key hash**: SHA-256 lookup against `devices.device_key_hash`.
 
----
+Configure the real Wi-Fi SSID, Wi-Fi password, device ID, and device API key in the firmware before flashing. Do not commit secrets.
 
-## 2. Event & Fall Ingestion (`POST /api/events`)
+## 2. Event and Fall Ingestion — `POST /api/events`
 
-**Preserves 100% compatibility** with existing payloads (`normal_speech`, `background_noise`, `shouting`, `screaming`, `movement`, `emergency`, `device_online`, `device_offline`) and adds `fall_detected`, `fall_cancelled`, `device_heartbeat`, `game_started`, and `game_completed`.
+The V8 firmware posts audio classifications, movement summaries, connection events, and fall events to:
 
-### Existing Acoustic Event (Unchanged)
+`https://dimentia-v2.vercel.app/api/events`
+
+Supported event types used by the firmware include:
+- Audio: `normal_speech`, `background_noise`, `shouting`, `screaming`
+- Sensor/device: `movement`, `device_online`
+- Fall: `fall_detected`, `fall_cancelled`
+- Game timeline: `game_started`
+
+### Possible fall
+
+The ESP32 runs a prototype MPU6050 sequence using low-g, impact, orientation change, and post-impact stillness. When the on-device 10-second cancellation countdown expires, it posts:
+
 ```json
 {
-  "event_type": "shouting",
-  "confidence": 0.82,
-  "detail": "AI acoustic event"
-}
-```
-
-### Possible Fall Detection Event
-Emit when the 6-stage MPU6050 heuristic completes without on-device cancellation:
-```json
-{
+  "device_id": "esp32-01",
   "event_type": "fall_detected",
-  "confidence": 0.91,
-  "detail": "Possible fall detected by MPU6050 (countdown expired)"
+  "confidence": 0.9,
+  "detail": "MPU6050 fall sequence confirmed; countdown not cancelled"
 }
 ```
 
-If the patient cancels during the countdown:
-```json
-{
-  "event_type": "fall_cancelled",
-  "confidence": 0.68,
-  "detail": "Patient cancelled fall countdown on device"
-}
-```
+If the patient cancels the countdown, the firmware posts `fall_cancelled`. The CareConnect Fall Detection view lists both events; only `fall_detected` is treated as an alert.
 
-### Periodic Heartbeat (`device_heartbeat` or `device_online`)
-Sending `device_heartbeat` every 30 seconds updates `device_health.last_heartbeat_at` without flooding the `events` activity timeline (deduplicated within 60s):
-```json
-{
-  "event_type": "device_heartbeat",
-  "firmware_version": "v1.5.0",
-  "wifi_rssi": -61,
-  "uptime_seconds": 3600
-}
-```
+**Safety note:** This is an experimental prototype heuristic, not a medically validated fall detector. It must not be used as the sole safety mechanism.
 
----
+## 3. MPU6050-Driven OLED Pupil Movement
 
-## 3. Game Session Telemetry (`POST /api/game-sessions`)
+The OLED and MPU6050 share I²C on GPIO 21/22. The firmware samples the MPU6050 at a target 100 Hz, calibrates stationary gyro bias at startup/reconnect, and combines gyro integration with accelerometer tilt using a complementary filter. The filtered roll/pitch controls the pupils with a small dead-zone and eased movement. This avoids relying on gyro-only integration, which would drift.
 
-Required firmware change for **Memory Match** and **Sequence Memory**:
-When a patient finishes or exits a game on the ESP32 OLED, generate a unique `session_id` (e.g., `esp32-01-mm-<millis>`) and POST:
+## 4. Game Analysis — `POST /api/game-sessions`
 
-### Memory Match Example
+The dashboard's **Game Analysis** view reads structured session rows from the `game_sessions` table. Game start events may appear in activity history, but final session metrics are sent to the dedicated endpoint:
+
+`https://dimentia-v2.vercel.app/api/game-sessions`
+
+### Memory Match example
+
 ```json
 {
   "device_id": "esp32-01",
   "game_type": "memory_match",
-  "session_id": "esp32-01-mm-1732872000",
+  "session_id": "esp32-01-mm-00001234-a1b2",
   "duration_seconds": 90,
   "moves": 18,
   "correct_answers": 6,
   "incorrect_attempts": 3,
   "highest_level": null,
   "avg_response_ms": null,
-  "score": 82,
+  "score": null,
   "completion_status": "completed"
 }
 ```
 
-### Sequence Memory Example
+### Sequence Memory example
+
 ```json
 {
   "device_id": "esp32-01",
   "game_type": "sequence_memory",
-  "session_id": "esp32-01-sm-1732872400",
+  "session_id": "esp32-01-sm-00005678-c3d4",
   "duration_seconds": 115,
   "moves": null,
   "correct_answers": 7,
   "incorrect_attempts": 1,
   "highest_level": 7,
-  "avg_response_ms": 1450,
-  "score": 70,
-  "completion_status": "completed"
+  "avg_response_ms": null,
+  "score": null,
+  "completion_status": "abandoned"
 }
 ```
 
-`completion_status` accepts `"completed"`, `"abandoned"`, or `"in_progress"`.
+The V8 firmware creates a unique session ID and records each session once when it is completed, lost, or exited:
+- Memory Match: duration, pair matches, moves, and mismatches.
+- Sequence Memory: duration, correct inputs, mistakes, and highest level reached.
+- A Sequence Memory run that ends on a wrong input is recorded as `abandoned`, because the API's supported terminal statuses are `completed` and `abandoned`.
+- Values not measured by the firmware (such as average response time and score) are sent as `null`, not estimated.
 
----
+The firmware uses a bounded queue and retries failed HTTPS uploads, so session results do not block the OLED interaction loop.
 
-## 4. Hardware Subsystem Health (`POST /api/device-health`)
+## 5. Device Health — `POST /api/device-health`
 
-CareConnect never assumes peripheral sensors are working just because the ESP32 is online. To replace `"Not reported"` statuses in **Device Management**, run periodic I2C/I2S self-checks in firmware and POST every 60–120 seconds:
+The API also supports subsystem health reporting. The current V8 firmware reports connection/heartbeat activity through `/api/events`; explicit MPU6050, INMP441, and OLED health status reporting is a separate enhancement.
 
-```json
-{
-  "device_id": "esp32-01",
-  "firmware_version": "v1.5.0",
-  "wifi_rssi": -59,
-  "uptime_seconds": 7200,
-  "mpu6050_status": "connected",
-  "inmp441_status": "connected",
-  "oled_status": "connected"
-}
-```
+Allowed sensor status values are `connected`, `disconnected`, `not_reported`, and `error`.
 
-Allowed sensor status values: `"connected"`, `"disconnected"`, `"not_reported"`, `"error"`.
+## 6. Privacy
+
+The microphone classifier sends event labels and confidence metadata only. Continuous raw audio is not recorded or uploaded by this integration.
