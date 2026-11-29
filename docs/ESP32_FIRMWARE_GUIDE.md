@@ -12,6 +12,8 @@ The server supports:
 1. **Shared key (`DEVICE_API_KEY`)**: Matches the Vercel environment variable and associates the request with the supplied `device_id` (or configured default).
 2. **Per-device key hash**: SHA-256 lookup against `devices.device_key_hash`.
 
+For shared-key requests, the API resolves the supplied firmware ID against `devices.id::text` and then `devices.device_code`. This supports both older text-ID databases and Supabase deployments where `devices.id` is a UUID and the ESP32 uses a readable code such as `esp32-01`. The device code must exist on the registered device row.
+
 Configure the real Wi-Fi SSID, Wi-Fi password, device ID, and device API key in the firmware before flashing. Do not commit secrets.
 
 ## 2. Event and Fall Ingestion — `POST /api/events`
